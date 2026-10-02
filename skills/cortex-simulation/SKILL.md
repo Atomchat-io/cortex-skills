@@ -1,6 +1,6 @@
 ---
 name: cortex-simulation
-description: Test a Cortex agent with simulate_turn and diagnose it by reading the execution trace — what every agentBuilderLogs entry means and which symptom maps to which cause. Use this after every change to a Cortex, whenever a Cortex behaves unexpectedly, and whenever someone asks why an agent said or did something.
+description: Test a Cortex agent by playing whole scripted conversations with simulate_turn — written before the first call, played until the conversation ends, repeated — and diagnose it by reading the execution trace. Use this after every change to a Cortex, whenever a Cortex behaves unexpectedly, and whenever someone asks why an agent said or did something.
 ---
 
 # Simulating and diagnosing
@@ -68,11 +68,61 @@ Two consequences worth internalising:
 Simulation runs against the Cortex **as currently saved**. There is no way to test unsaved changes:
 save, then simulate. If the Cortex is published, that save is already live.
 
+## A test is a whole conversation, written before you start
+
+One `simulate_turn` call is not a test. It tells you how the Cortex answers a greeting. The defects people
+actually report — it never leaves the first node, it shows products it never looked up, it ends
+without calling the tool, it exits through the wrong port — only appear several turns in, and only
+if you keep going.
+
+So every test is a **script**: the customer's messages, in order, written down before the first
+call, with what you expect each one to cause.
+
+| # | customer says | expect |
+|---|---|---|
+| 1 | `oi` | asks which unit |
+| 2 | `Lages` | asks new or used |
+| 3 | `seminovo` | `NodeTransfer` to the catalog node, `DynamicTableQuery` |
+| 4 | `tem fotos do primeiro?` | images whose URLs are in `dtRetrieved` |
+| 5 | `quero negociar` | `NodeTransfer` to the negotiation node |
+| 6 | `prefiro falar com um consultor` | `ToolCall`, then `FlowEnd` with the right port |
+
+Writing the expectation first is the point. After the fact, every plausible reply looks like the
+one you meant.
+
+**Play it to the end.** Keep sending until `finished` is true and `exitPort` names an End node, or
+the script runs out. Stopping at the first good reply is the most common way a broken Cortex gets
+called tested. When the agent asks something the script did not anticipate, answer it the way that
+customer would and note the deviation — then carry on.
+
+**Check each step against its expectation, in the trace:**
+
+- the node it is in (`currentNodeId`, `NodeTransfer`)
+- the lookup that should have happened (`DynamicTableQuery`, `KnowledgeBaseSearch`) — and that it
+  happened **before** the reply that uses its data
+- the tool that should have run (`ToolCall`), before the exit that depends on it
+- the exit port (`FlowEnd`)
+- **nothing invented**: every price, id, image URL and link in the reply appears in `dtRetrieved`,
+  `kbRetrieved`, a tool result or the conversation. A URL that appears nowhere was made up, however
+  real it looks.
+
+**Run each script more than once.** The model does not answer the same way twice, and a lighter
+model fails some runs and passes others. One clean pass proves little; three runs that agree are
+evidence. Report it as a count — *"llega al catálogo en 3 de 3, registra el lead en 1 de 3"*.
+
+**Several scripts, not one.** The happy path, then one per branch, per End node, and the
+uncooperative customer below. Each script is its own fresh conversation, with no `sessionId`.
+
+**Report a table**, not a transcript: one row per script with runs passed and the step where it
+broke, then what to change. Fix one thing, re-run the scripts that broke, and say which changed.
+
 ## How to test well
 
 The happy path is the one path that was designed. It is the least informative thing you can try.
 
-**1. The happy path**, once, to confirm it works at all.
+Which scripts to write:
+
+**1. The happy path**, start to finish, to confirm it works at all.
 
 **2. Every branch.** Each fork exists because someone expected a different kind of customer. Play
 each one. A branch you cannot reach in simulation, real customers cannot reach either.
@@ -89,7 +139,7 @@ intent, because every transition condition was written assuming one.
 **5. Every End node.** Confirm each is reachable and exits with the port you expect — Flowbuilder
 routes on that.
 
-Between runs, change **one** thing. Two changes and a different outcome tells you nothing about
+Between rounds, change **one** thing. Two changes and a different outcome tells you nothing about
 either.
 
 ## A worked diagnosis
@@ -128,6 +178,10 @@ Guessing from the reply text skips the two steps that carry the information.
 
 ## Before handing it back
 
+- [ ] Each script written down, with its expectations, before running it
+- [ ] Every script played until `finished`, not stopped at the first good reply
+- [ ] Each script run more than once, results reported as a count
+- [ ] No price, id, image or link in any reply that is not in the retrieved data or a tool result
 - [ ] Every End node reached at least once, exiting with the expected port
 - [ ] Every branch walked
 - [ ] The uncooperative customer tried
