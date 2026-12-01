@@ -42,6 +42,7 @@ npx skills add Atomchat-io/cortex-skills
 | `cortex-agent-building` | The mental model and the end-to-end workflow. Start here. |
 | `cortex-graph-schema` | Node types, edges, edge ordering, structural rules |
 | `cortex-prompts` | System Instructions vs Conversation Goal, `/{keyword}` interpolation |
+| `cortex-recovery` | follow-ups when the customer goes quiet: default vs custom recoveries, conditions, schedules |
 | `cortex-info-collection` | Required gates, passive collection, why fields get over-used |
 | `cortex-http-tools` | Calling an API, parameters vs stored fields |
 | `cortex-code-tools` | The JavaScript sandbox and the Atom SDK |

@@ -88,6 +88,8 @@ One batch, applied in order, all or nothing. Anything you do not name is left ex
 | `update_transition` | merge into an edge's `data` |
 | `reparent_node` | move a node under a different parent |
 | `delete_node` · `delete_transition` | by id |
+| `set_flow` | Cortex-level fields — System Instructions, save fields, stages, tags, `inactivityRecovery`. Only the keys given are touched, but each one is replaced whole |
+| `set_recovery` · `remove_recovery` | one custom recovery of `inactivityRecovery`, by `id` — see `cortex-recovery` |
 
 ```json
 {
